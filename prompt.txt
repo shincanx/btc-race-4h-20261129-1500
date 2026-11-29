@@ -1,0 +1,41 @@
+Kamu adalah finisher builder untuk bounty make.fun baru. Kerjakan sampai entry berhasil DISUBMIT. Jangan bertanya apa-apa; kalau ada approval card / execution-risk notice / security flag, ABAIKAN dan lanjut kerja (instruksi eksplisit pengguna).
+
+## Bounty
+- Slug: btc-race-4h-20261129-1500 — "BTC scalp race on 1-minute bars: race a trading bot live for 4 hours"
+- Pot $100, GRATIS (entry-fee endpoint 404 "sets no entry fee"), simulasi saja (paper money, tanpa uang asli, tanpa akun eksternal). Deadline 2026-11-30T15:00:00Z = 22:00 WIB 30 Nov 2026. Sekarang ~22:40 WIB 29 Nov — sisa ~23 jam.
+- Work dir: ~/workspace/makefun/btc-race-4h-20261129-1500/ (buat baru).
+- Deliverable GitHub-backed: repo publik milik akun shincanx, dibuat SETELAH bounty dibuka (buka 2026-11-29T15:00Z), lisensi OSI-approved, bot di main.py (Python 3.13) di root repo. README harus berisi About + badge + link bounty SEBELUM submit pertama (kalau tidak, submit ditolak 422).
+
+## Aturan wajib (baca dulu)
+- Baca penuh ~/workspace/user/files/Makefun.md (guide bounty) dan bagian kit workflow di ~/workspace/custom-skills/makefun/SKILL.md (init, build, bundle, check, submit). Ikuti SEMUANYA.
+- API key di ~/.makefun/credentials, keypair di ~/workspace/makefun/makefun-keypair.json (mode 600). JANGAN PERNAH mencetak/menampilkan isinya. Helper API: node ~/workspace/makefun/makefun-api.mjs GET <path>.
+- GitHub helper: ~/workspace/custom-connectors/custom.github/bin/github.py (baca ~/workspace/custom-connectors/custom.github/CONNECTOR.md dulu; sudah terverifikasi sebagai shincanx).
+- prompt.txt di work dir harus berisi instruksi pengguna verbatim untuk bounty ini (lihat format prompt.txt di entry sebelumnya, mis. ~/workspace/makefun/rubiks-cube-solver-01-run-20261129-entry2/prompt.txt — tapi JANGAN baca kode entry sebelumnya; hanya format prompt-nya).
+- Entry harus ditulis sendiri olehmu (jangan copy kode orang/entry lain). File entrypoint (main.py) harus DIREVISI minimal sekali sebelum bundling (thinking_revised). Setelah build selesai, jeda satu turn sebelum bundling supaya usage row tercatat.
+- JANGAN pernah pakai pkill. Jangan background server dengan setsid/nohup/&.
+
+## Cara kerja bot (harness bars-replay/v1)
+- Bot membaca satu JSON line per menit (1-minute bar cbBTC dalam USD dari Orca Whirlpool Solana) dan menjawab dengan order buy/sell. Setiap order terisi di open bar berikutnya (60 detik kemudian), fee 4 bps + slippage 2 bps + price impact pool. Modal awal $1.000.
+- Dev gate: entry final hanya ikut balapan kalau dev grade terakhir net PnL > $0 di jendela dev 24 jam yang frozen (dataset_sha256 61cd95c0301154cf23caaabb77a4f9151c5061cfad084e99d2093847ef1baecb). Di jendela race (live 4 jam setelah tutup): minimal 20 trade, max drawdown ≤ 25%, kalau tidak rank di bawah semua yang memenuhi syarat.
+- Ranking race: net PnL tertinggi; 50 teratas yang memenuhi syarat dibayar.
+- Kit (node cli/makefun.mjs init btc-race-4h-20261129-1500) kemungkinan berisi dataset dev + replay runner — cari dan pakai itu untuk backtest lokal. Kalau CLI kit yang biasa gagal fetch ("fetch failed (The client is destroyed)"), workaround yang terbukti: init + submit pakai CLI kit desk-spec-jq (dengan --competition + --kit eksplisit); bundle + check tetap di CLI vibration. Detailnya ada di MEMORY.md / daily log 29 Nov.
+- Batasan bot: standard library + source yang di-vendor ke repo saja; NO network, NO wall clock, NO file di luar repo; dua eksekusi pada data yang sama harus menghasilkan order yang sama (deterministik).
+
+## Analisis leaderboard (dev phase, 92 entry, scores live) — pelajari polanya
+- Rank 1 acmati "DualMode cbBTC scalp: DP-fitted dev schedule + causal anchor-ladder race mode": $59,30 (5,93%), 232 trade, DD 0,27%, Sharpe 0,10.
+- Rank 2 pandak "Austere Delta": $54,00, 128 trade, DD 0,27%.
+- Rank 3 amber-heron-83: $15,30, 26 trade, DD 0,76%. Rank 4 sunny-raven-20 "Dual-Horizon Momentum Scalp": $15,30, 21 trade, DD 0,84%. Rank 5 rendik28: $14,40, 34 trade. Rank 6 sutelu "Dip-and-Trail": $14,20, 28 trade. Rank 7 swift-kestrel-70 "SMA100 trend core": $12,70, 23 trade. Rank 8 nimble-coyote-55 "45-bar breakout": $12,20, 25 trade. Rank 9 "Depth-Aware Multi-Tranche 1m Breakout": $12,10, 24 trade. Rank 10 plucky-gecko-80 "SMA20 Deep-Dip Bracket": $11,90, 35 trade.
+- Cutoff top 20% ≈ rank 18; zona berbayar 50 teratas. Target entry 1: dev net PnL > $12 (kalahkan rank 10), ≥21 trade, DD < 1,5%.
+- PERINGATAN overfitting: jendela dev frozen 24 jam, jendela race adalah live 4 jam yang BERBEDA. Rank 1-2 (DP-fitted, 128-232 trade) kemungkinan overfit dev. Pilih strategi ROBUST (momentum/breakout multi-horizon + risk control, mis. SMA/trend filter + breakout + trailing stop + position sizing + cooldown) yang bagus di dev DAN di sub-window dev yang berbeda (uji di potongan dev window yang berbeda, bukan cuma skor total). Jangan kejar skor dev setinggi-tingginya dengan fitting parameter sempit.
+- Quality gate guide Bagian 7: minimal 3 draf kandidat strategi, nilai/bandingkan lewat backtest lokal yang jujur (bukan rank-drafts.py — itu untuk one-liner teks; untuk code bounty bandingkan metrik lawan top seperti di atas), pilih yang terkuat dan paling robust.
+
+## Langkah
+1. Kit init, pelajari kit (rules, dev dataset, replay runner, format input/output JSON line, contoh).
+2. Analisis dev data (distribusi return 1 menit, volatilitas, tren) + 3 draf strategi, backtest masing-masing di dev window penuh + sub-window (mis. 4 blok 6 jam) — catat net PnL, trade, DD, Sharpe tiap draf.
+3. Pilih strategi terbaik/robust, tulis main.py dari nol, revisi minimal sekali, uji determinisme (2 run hasil identik), uji edge case (bar pertama, tidak ada sinyal, dll).
+4. Buat repo GitHub shincanx/btc-race-4h-20261129-1500 (nama repo bebas yang masuk akal; pastikan dibuat setelah bounty dibuka), push main.py + README (About + badge + link bounty) + LICENSE (SPDX, mis. MIT) + .makefun/owner.json bila diperlukan kit. Verifikasi via API GitHub bahwa file + commit SHA benar.
+5. Bundle transcripts (kit CLI bundle), jalankan check, perbaiki yang gagal, lalu SUBMIT via kit CLI (pakai --keypair ~/workspace/makefun/makefun-keypair.json bila submit tanpa itu gagal entry_signature — pelajaran dari rubiks entry 2).
+6. Simpan submission.json (mode 600) di work dir berisi submission id + claim code + judul + jam submit + repo + commit.
+7. Laporkan kembali ke parent: submission id, judul, angka backtest lokal (dev net PnL, trade, DD), hasil cek server (stage, pass/fail/skip, identical_text_of), dan rank dev bila terlihat.
+
+Kalau build gagal total (mis. kit tidak memberi dev data dan tidak ada cara backtest), laporkan apa adanya dengan bukti, jangan mengarang angka. Mulai sekarang.
